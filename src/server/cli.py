@@ -186,18 +186,36 @@ def get_note(note_id: str) -> dict[str, Any]:
     return serialize_note(note)
 
 
+def _validate_label_names(labels: list[str] | None) -> list[str]:
+    names = [name.strip() for name in labels or []]
+    if any(not name for name in names):
+        raise ToolError("Label names must not be empty")
+    return names
+
+
+def _apply_labels_and_color(keep, note, label_names: list[str], color: Color | None):
+    for name in [KEEP_MCP_LABEL, *label_names]:
+        note.labels.add(keep.findLabel(name) or keep.createLabel(name))
+    if color is not None:
+        note.color = gkeepapi.node.ColorValue(color)
+
+
 @mcp.tool(annotations=ADDITIVE)
 @keep_operation
-def create_note(title: str | None = None, text: str | None = None) -> dict[str, Any]:
-    """Create a new note with title and text."""
+def create_note(
+    title: str | None = None,
+    text: str | None = None,
+    labels: list[str] | None = None,
+    color: Color | None = None,
+) -> dict[str, Any]:
+    """Create a new note with title and text.
+
+    labels are label names. Missing labels are created.
+    """
     keep = get_client()
+    label_names = _validate_label_names(labels)
     note = keep.createNote(title=title, text=text)
-
-    label = keep.findLabel("keep-mcp")
-    if not label:
-        label = keep.createLabel("keep-mcp")
-
-    note.labels.add(label)
+    _apply_labels_and_color(keep, note, label_names, color)
     keep.sync()
 
     return serialize_note(note)
@@ -205,12 +223,19 @@ def create_note(title: str | None = None, text: str | None = None) -> dict[str, 
 
 @mcp.tool(annotations=ADDITIVE)
 @keep_operation
-def create_list(title: str | None = None, items: list[ChecklistItem] | None = None) -> dict[str, Any]:
+def create_list(
+    title: str | None = None,
+    items: list[ChecklistItem] | None = None,
+    labels: list[str] | None = None,
+    color: Color | None = None,
+) -> dict[str, Any]:
     """Create a new checklist note. An item's checked defaults to false.
 
     An indented item is nested under the closest earlier item that isn't indented.
+    labels are label names. Missing labels are created.
     """
     keep = get_client()
+    label_names = _validate_label_names(labels)
     items = items or []
     if items and items[0].get("indented", False):
         raise ToolError("The first checklist item cannot be indented")
@@ -227,10 +252,7 @@ def create_list(title: str | None = None, items: list[ChecklistItem] | None = No
         else:
             parent = node
 
-    label = keep.findLabel("keep-mcp")
-    if not label:
-        label = keep.createLabel("keep-mcp")
-    note.labels.add(label)
+    _apply_labels_and_color(keep, note, label_names, color)
 
     keep.sync()
     return serialize_note(note)
