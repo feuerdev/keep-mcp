@@ -45,6 +45,7 @@ Color = Literal[
 class ChecklistItem(TypedDict, total=False):
     text: str
     checked: StrictBool
+    indented: StrictBool
 
 
 class ReplacementChecklistItem(TypedDict, total=False):
@@ -205,15 +206,26 @@ def create_note(title: str | None = None, text: str | None = None) -> dict[str, 
 @mcp.tool(annotations=ADDITIVE)
 @keep_operation
 def create_list(title: str | None = None, items: list[ChecklistItem] | None = None) -> dict[str, Any]:
-    """Create a new checklist note. An item's checked defaults to false."""
-    keep = get_client()
-    formatted_items = None
-    if items:
-        formatted_items = [
-            (item.get("text", ""), item.get("checked", False)) for item in items
-        ]
+    """Create a new checklist note. An item's checked defaults to false.
 
-    note = keep.createList(title=title, items=formatted_items)
+    An indented item is nested under the closest earlier item that isn't indented.
+    """
+    keep = get_client()
+    items = items or []
+    if items and items[0].get("indented", False):
+        raise ToolError("The first checklist item cannot be indented")
+
+    note = keep.createList(
+        title=title,
+        items=[(item.get("text", ""), item.get("checked", False)) for item in items],
+    )
+
+    parent = None
+    for item, node in zip(items, list(note.items)):
+        if item.get("indented", False):
+            parent.indent(node)
+        else:
+            parent = node
 
     label = keep.findLabel("keep-mcp")
     if not label:
@@ -224,27 +236,71 @@ def create_list(title: str | None = None, items: list[ChecklistItem] | None = No
     return serialize_note(note)
 
 
+def _get_parent_item_or_raise(note, parent_item_id: str):
+    parent = note.get(parent_item_id)
+    if not isinstance(parent, gkeepapi.node.ListItem) or parent.deleted:
+        raise ToolError(f"Parent item with ID {parent_item_id} not found")
+    if parent.indented:
+        raise ToolError("Google Keep supports one level of nesting: the parent item is itself indented")
+    return parent
+
+
+def _set_parent_item(note, item, parent_item_id: str):
+    if parent_item_id == "":
+        if item.parent_item is not None:
+            item.parent_item.dedent(item)
+        return
+    if parent_item_id == item.id:
+        raise ToolError("An item cannot be its own parent")
+    parent = _get_parent_item_or_raise(note, parent_item_id)
+    if any(not subitem.deleted for subitem in item.subitems):
+        raise ToolError("An item with sub-items cannot be indented")
+    if item.parent_item is parent:
+        return
+    for deleted_subitem in item.subitems:
+        item.dedent(deleted_subitem, dirty=False)
+    if item.parent_item is not None:
+        item.parent_item.dedent(item)
+    parent.indent(item)
+
+
 @mcp.tool(annotations=ADDITIVE)
 @keep_operation
-def add_list_item(note_id: str, text: str, checked: bool = False) -> dict[str, Any]:
-    """Add an item to a checklist note."""
+def add_list_item(
+    note_id: str, text: str, checked: bool = False, parent_item_id: str | None = None
+) -> dict[str, Any]:
+    """Add an item to a checklist note, nested under parent_item_id when given."""
     keep, note = _get_list_or_raise(note_id)
 
-    item = note.add(text=text, checked=checked)
+    if parent_item_id is None:
+        item = note.add(text=text, checked=checked)
+    else:
+        item = _get_parent_item_or_raise(note, parent_item_id).add(text=text, checked=checked)
     keep.sync()
     return {"note_id": note.id, "item_id": item.id}
 
 
 @mcp.tool()
 @keep_operation
-def update_list_item(note_id: str, item_id: str, text: str | None = None, checked: bool | None = None) -> dict[str, Any]:
-    """Update checklist item text and/or checked state."""
+def update_list_item(
+    note_id: str,
+    item_id: str,
+    text: str | None = None,
+    checked: bool | None = None,
+    parent_item_id: str | None = None,
+) -> dict[str, Any]:
+    """Update checklist item text, checked state and/or parent.
+
+    parent_item_id nests the item under another item, "" moves it to the top level.
+    """
     keep, note = _get_list_or_raise(note_id)
 
     item = note.get(item_id)
     if not item:
         raise ToolError(f"List item with ID {item_id} not found")
 
+    if parent_item_id is not None:
+        _set_parent_item(note, item, parent_item_id)
     if text is not None:
         item.text = text
     if checked is not None:
