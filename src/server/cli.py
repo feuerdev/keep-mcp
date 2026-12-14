@@ -253,10 +253,12 @@ def _set_parent_item(note, item, parent_item_id: str):
     if parent_item_id == item.id:
         raise ToolError("An item cannot be its own parent")
     parent = _get_parent_item_or_raise(note, parent_item_id)
-    if item.subitems:
+    if any(not subitem.deleted for subitem in item.subitems):
         raise ToolError("An item with sub-items cannot be indented")
     if item.parent_item is parent:
         return
+    for deleted_subitem in item.subitems:
+        item.dedent(deleted_subitem, dirty=False)
     if item.parent_item is not None:
         item.parent_item.dedent(item)
     parent.indent(item)

@@ -111,6 +111,16 @@ def test_update_list_item_changes_text_and_parent_together(keep, checklist):
     assert ("Rye", "Fruit") in [(i["text"], "Fruit" if i["parent_item_id"] else None) for i in result["items"]]
 
 
+def test_update_list_item_indents_an_item_whose_sub_items_were_deleted(keep, checklist):
+    fruit, bread = item_id(checklist, "Fruit"), item_id(checklist, "Bread")
+    apples = cli.add_list_item(checklist.id, "Apples", parent_item_id=fruit)["item_id"]
+    cli.delete_list_item(checklist.id, apples)
+
+    cli.update_list_item(checklist.id, fruit, parent_item_id=bread)
+
+    assert ("Fruit", "Bread") in restored_items(keep, checklist)
+
+
 @pytest.mark.parametrize("case,match", [
     ("self", "own parent"),
     ("indented_parent", "one level"),
