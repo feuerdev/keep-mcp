@@ -87,7 +87,7 @@ Older instructions may ask for your Google password or an app password and call 
 * `get_note`: Get a single note by ID
 
 ### Creation and update tools
-* `create_note`: Create a new note with title and text, optionally with labels (by name, missing ones are created) and a color. Automatically adds the keep-mcp label
+* `create_note`: Create a new note with title and text, optionally with labels (by name, missing ones are created) and a color. Adds the keep-mcp label unless `AUTO_LABEL` is `false`
 * `create_list`: Create a checklist note, with the same optional labels and color (items with `indented: true` nest under the previous item)
 * `update_note`: Update a note's title and text
 * `add_list_item`: Add an item to a checklist note, optionally nested under `parent_item_id`
@@ -170,6 +170,16 @@ By default, all destructive and modification operations are restricted to notes 
 "env": {
   ...
   "UNSAFE_MODE": "true"
+}
+```
+
+New notes get the keep-mcp label so they stay modifiable in safe mode. With `UNSAFE_MODE` set to `true`, you can also set `AUTO_LABEL` to `false` to create notes without it.
+
+```
+"env": {
+  ...
+  "UNSAFE_MODE": "true",
+  "AUTO_LABEL": "false"
 }
 ```
 
