@@ -23,6 +23,7 @@ from .keep_api import (
     fetch_blob_bytes,
     get_client,
     has_keep_mcp_label,
+    is_auto_label_enabled,
     is_unsafe_mode,
     keep_operation,
     media_extension,
@@ -193,8 +194,8 @@ def _validate_label_names(labels: list[str] | None) -> list[str]:
     return names
 
 
-def _apply_labels_and_color(keep, note, label_names: list[str], color: Color | None):
-    for name in [KEEP_MCP_LABEL, *label_names]:
+def _apply_labels_and_color(keep, note, label_names: list[str], color: Color | None, auto_label: bool):
+    for name in [KEEP_MCP_LABEL, *label_names] if auto_label else label_names:
         note.labels.add(keep.findLabel(name) or keep.createLabel(name))
     if color is not None:
         note.color = gkeepapi.node.ColorValue(color)
@@ -213,9 +214,10 @@ def create_note(
     labels are label names. Missing labels are created.
     """
     keep = get_client()
+    auto_label = is_auto_label_enabled()
     label_names = _validate_label_names(labels)
     note = keep.createNote(title=title, text=text)
-    _apply_labels_and_color(keep, note, label_names, color)
+    _apply_labels_and_color(keep, note, label_names, color, auto_label)
     keep.sync()
 
     return serialize_note(note)
@@ -235,6 +237,7 @@ def create_list(
     labels are label names. Missing labels are created.
     """
     keep = get_client()
+    auto_label = is_auto_label_enabled()
     label_names = _validate_label_names(labels)
     items = items or []
     if items and items[0].get("indented", False):
@@ -252,7 +255,7 @@ def create_list(
         else:
             parent = node
 
-    _apply_labels_and_color(keep, note, label_names, color)
+    _apply_labels_and_color(keep, note, label_names, color, auto_label)
 
     keep.sync()
     return serialize_note(note)

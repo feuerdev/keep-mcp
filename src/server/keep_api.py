@@ -219,6 +219,16 @@ def is_unsafe_mode() -> bool:
     return os.getenv('UNSAFE_MODE', '').lower() == 'true'
 
 
+def is_auto_label_enabled() -> bool:
+    enabled = os.getenv('AUTO_LABEL', '').lower() != 'false'
+    if not enabled and not is_unsafe_mode():
+        raise ToolError(
+            f"AUTO_LABEL=false requires UNSAFE_MODE=true: notes without the "
+            f"'{KEEP_MCP_LABEL}' label cannot be modified in safe mode."
+        )
+    return enabled
+
+
 def can_modify_note(note):
     """
     Check if a note can be modified based on label and environment settings.
