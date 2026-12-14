@@ -88,10 +88,10 @@ Older instructions may ask for your Google password or an app password and call 
 
 ### Creation and update tools
 * `create_note`: Create a new note with title and text (automatically adds keep-mcp label)
-* `create_list`: Create a checklist note
+* `create_list`: Create a checklist note (items with `indented: true` nest under the previous item)
 * `update_note`: Update a note's title and text
-* `add_list_item`: Add an item to a checklist note
-* `update_list_item`: Update checklist item text and checked state
+* `add_list_item`: Add an item to a checklist note, optionally nested under `parent_item_id`
+* `update_list_item`: Update checklist item text, checked state and parent (`parent_item_id`, `""` for the top level)
 * `delete_list_item`: Delete a checklist item
 * `move_list_item`: Move an item to a zero-based final position
 * `reorder_list_items`: Bulk reorder a checklist using all its item IDs
