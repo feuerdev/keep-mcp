@@ -15,10 +15,11 @@ class UnknownAnnotation(gkeepapi.node.Annotation):
 
     def _load(self, raw):
         super()._load(raw)
+        self.id = self.id or self._generateAnnotationId()
         self._raw = {key: value for key, value in raw.items() if key != "_dirty"}
 
     def save(self, clean=True):
-        return {**self._raw, **super().save(clean)}
+        return {**self._raw, **gkeepapi.node.Element.save(self, clean)}
 
 
 _parse_annotation = gkeepapi.node.NodeAnnotations.from_json

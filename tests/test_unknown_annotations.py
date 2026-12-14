@@ -20,6 +20,13 @@ def test_note_with_unknown_annotation_loads_and_saves_it_unchanged():
     assert note.annotations.save()["annotations"] == [UNKNOWN]
 
 
+def test_unknown_annotations_without_ids_are_all_kept():
+    first, second = {"futureFeature": {"value": 1}}, {"futureFeature": {"value": 2}}
+    note = gkeepapi.node.from_json(raw_note([first, second]))
+
+    assert note.annotations.save()["annotations"] == [first, second]
+
+
 def test_unknown_entry_inside_context_annotation_is_kept():
     context = {"id": "c1", "context": {"futureFeature": {"value": 1}}}
     note = gkeepapi.node.from_json(raw_note([context]))
