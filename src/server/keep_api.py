@@ -9,6 +9,33 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 KEEP_MCP_LABEL = "keep-mcp"
 
+
+class UnknownAnnotation(gkeepapi.node.Annotation):
+    __slots__ = ("_raw",)
+
+    def _load(self, raw):
+        super()._load(raw)
+        self._raw = {key: value for key, value in raw.items() if key != "_dirty"}
+
+    def save(self, clean=True):
+        return {**self._raw, **super().save(clean)}
+
+
+_parse_annotation = gkeepapi.node.NodeAnnotations.from_json
+
+
+def _parse_annotation_keeping_unknown(cls, raw):
+    annotation = _parse_annotation.__func__(cls, raw)
+    if annotation is None:
+        annotation = UnknownAnnotation()
+        annotation.load(raw)
+    return annotation
+
+
+# gkeepapi 0.17.1 returns None for annotation types it doesn't know and then
+# fails on None.id, which aborts every sync of an account with such a note.
+gkeepapi.node.NodeAnnotations.from_json = classmethod(_parse_annotation_keeping_unknown)
+
 _keep_client = None
 _client_lock = RLock()
 
