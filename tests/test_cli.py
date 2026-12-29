@@ -449,6 +449,19 @@ def test_download_media_unknown_blob(keep, tmp_path):
         cli.download_media("n1", str(tmp_path), blob_id="nope")
 
 
+@pytest.mark.parametrize("make_id", [lambda victim: "../victim", str], ids=["traversal", "absolute"])
+def test_download_media_rejects_blob_id_outside_dest_dir(keep, monkeypatch, tmp_path, make_id):
+    victim = tmp_path / "victim"
+    dest_dir = tmp_path / "downloads"
+    keep.notes["n1"].blobs = [DummyBlob("b1"), DummyBlob(make_id(victim))]
+    monkeypatch.setattr(cli, "fetch_blob_bytes", lambda k, b: (b"png-bytes", "image/png"))
+
+    with pytest.raises(ToolError, match="not a plain filename"):
+        cli.download_media("n1", str(dest_dir))
+
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_modification_guard_blocks_when_unlabeled(keep, monkeypatch):
     keep.notes["n1"].labels = DummyLabels()
     monkeypatch.setattr(cli, "can_modify_note", lambda _: False)
