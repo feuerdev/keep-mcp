@@ -674,6 +674,10 @@ def download_media(note_id: str, dest_dir: str, blob_id: str | None = None) -> l
     if blob_id is not None and not blobs:
         raise ToolError(f"Blob with ID {blob_id} not found on note {note_id}")
 
+    for blob in blobs:
+        if os.path.basename(blob.id) != blob.id:
+            raise ToolError(f"Blob ID {blob.id!r} is not a plain filename")
+
     os.makedirs(dest_dir, exist_ok=True)
 
     saved = []
